@@ -35,3 +35,5 @@ bun.lock
 
 # local env files
 .env
+
+bun-debug.log*
