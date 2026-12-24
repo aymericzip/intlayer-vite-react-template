@@ -9,6 +9,9 @@ COPY package.json ./
 RUN npm install --no-audit --no-fund
 
 COPY . .
+# Public id of the access key, inlined in the client bundle. The secret is only
+# read at runtime.
+ARG INTLAYER_CLIENT_ID
 RUN npm run build
 
 ENV NODE_ENV=production
