@@ -1,0 +1,18 @@
+# Vercel runs this image instead of its static hosting: `intlayer live` serves
+# the app and pushes the content published in Intlayer Studio, without a rebuild.
+# Set INTLAYER_CLIENT_ID and INTLAYER_CLIENT_SECRET in the Vercel project.
+FROM node:24-slim
+
+WORKDIR /app
+
+COPY package.json ./
+RUN npm install --no-audit --no-fund
+
+COPY . .
+RUN npm run build
+
+ENV NODE_ENV=production
+
+# Vercel sends the requests to port 80
+EXPOSE 80
+CMD ["node_modules/.bin/intlayer", "live", "80:4173", "--with", "vite preview --port 4173 --strictPort"]
