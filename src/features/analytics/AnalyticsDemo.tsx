@@ -1,5 +1,11 @@
 import { isEnabled as isAnalyticsEnabled } from '@intlayer/analytics/isEnabled';
-import { type FC, useEffect, useRef, useState } from 'react';
+import {
+  type FC,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useIntlayer, useLocale } from 'react-intlayer';
 import { useTracker } from 'react-intlayer/analytics';
 import { useDate } from 'react-intlayer/format';
@@ -47,6 +53,19 @@ const useVisitEvents = () => {
   return { events, addEvent };
 };
 
+const subscribeToNothing = () => () => undefined;
+
+/**
+ * Whether analytics records this visit. It never does in the pre-rendered HTML,
+ * so the first client render says the same before showing the real value.
+ */
+const useIsAnalyticsEnabled = (): boolean =>
+  useSyncExternalStore(
+    subscribeToNothing,
+    () => isAnalyticsEnabled,
+    () => false
+  );
+
 /** Session id of the analytics client, loaded with the client chunk. */
 const useAnalyticsSessionId = () => {
   const [sessionId, setSessionId] = useState<string>();
@@ -69,6 +88,7 @@ export const AnalyticsDemo: FC = () => {
   const formatDate = useDate();
   const { events, addEvent } = useVisitEvents();
   const sessionId = useAnalyticsSessionId();
+  const isRecording = useIsAnalyticsEnabled();
 
   const goalLabels = {
     signup: content.goals.signup,
@@ -78,8 +98,8 @@ export const AnalyticsDemo: FC = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone={isAnalyticsEnabled ? 'success' : 'warning'}>
-        {isAnalyticsEnabled ? content.enabled : content.disabled}
+      <Notice tone={isRecording ? 'success' : 'warning'}>
+        {isRecording ? content.enabled : content.disabled}
         {sessionId && (
           <span className="mt-1 block font-mono text-xs">
             {content.sessionId}: {sessionId}

@@ -9,13 +9,12 @@ COPY package.json ./
 RUN npm install --no-audit --no-fund
 
 COPY . .
-# Public id of the access key, inlined in the client bundle. The secret is only
-# read at runtime.
-ARG INTLAYER_CLIENT_ID
-RUN npm run build
+# Vercel does not give its variables to the image build: this placeholder is
+# replaced by the public id of the access key when the container starts.
+RUN INTLAYER_CLIENT_ID=__INTLAYER_CLIENT_ID__ npm run build
 
 ENV NODE_ENV=production
 
 # Vercel sends the requests to port 80
 EXPOSE 80
-CMD ["node_modules/.bin/intlayer", "live", "80:4173", "--with", "vite preview --port 4173 --strictPort"]
+CMD ["node", "scripts/startContainer.ts"]
