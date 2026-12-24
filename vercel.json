@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "container",
+  "fluid": true,
+  "functions": {
+    "Dockerfile.vercel": { "maxDuration": 300 }
+  }
+}
