@@ -3,6 +3,6 @@
   "framework": "container",
   "fluid": true,
   "functions": {
-    "Dockerfile.vercel": { "maxDuration": 300 }
+    "Dockerfile.vercel": { "maxDuration": 60 }
   }
 }
