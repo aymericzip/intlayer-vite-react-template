@@ -6,6 +6,8 @@ FROM node:24-slim
 WORKDIR /app
 
 COPY package.json ./
+# Changes with each Intlayer release: the cached install is then redone
+ADD https://registry.npmjs.org/-/package/intlayer/dist-tags /tmp/intlayer-dist-tags.json
 RUN npm install --no-audit --no-fund
 
 COPY . .
