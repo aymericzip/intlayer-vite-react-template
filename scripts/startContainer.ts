@@ -8,49 +8,65 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const PUBLIC_PORT = Number(process.env.PORT ?? 80);
 const APPLICATION_PORT = 4173;
+const APPLICATION_COMMAND = [
+  'vite',
+  'preview',
+  '--port',
+  String(APPLICATION_PORT),
+  '--strictPort',
+];
 const STARTUP_TIMEOUT_MS = 30_000;
 
-/** Value of INTLAYER_CLIENT_ID during the image build (`Dockerfile.vercel`). */
-const CLIENT_ID_PLACEHOLDER = '__INTLAYER_CLIENT_ID__';
+/** Folders holding the build, where the client id is written. */
+const BUILD_DIRECTORIES = ['dist'];
+
+/**
+ * Value of INTLAYER_CLIENT_ID during the image build (`Dockerfile.vercel`). As
+ * long as a real id: file sizes computed by the build stay right.
+ */
+const CLIENT_ID_PLACEHOLDER = '__INTLAYER_CLIENT_ID_32_CHARS___';
 
 const projectDirectory = join(import.meta.dirname, '..');
-const clientDirectory = join(projectDirectory, 'dist');
-const binaryDirectory = join(projectDirectory, 'node_modules/.bin');
 
 /**
  * Vercel gives its environment variables to the running container, not to the
- * image build: writes the public access key id in the built client. The secret
- * never goes there.
+ * image build: writes the public access key id in the build. The secret never
+ * goes there.
  */
 const writeClientId = async (): Promise<void> => {
   const clientId = process.env.INTLAYER_CLIENT_ID ?? '';
 
   // The id lands inside JavaScript strings
-  if (!/^[\w-]*$/.test(clientId)) {
-    throw new Error('INTLAYER_CLIENT_ID has unexpected characters');
+  if (!/^[\da-f]{32}$/.test(clientId)) {
+    throw new Error(
+      'Set INTLAYER_CLIENT_ID to the client id of an access key (32 characters)'
+    );
   }
 
-  const filePaths = (await readdir(clientDirectory, { recursive: true }))
-    .filter((filePath) => /\.(js|html)$/.test(filePath))
-    .map((filePath) => join(clientDirectory, filePath));
+  for (const buildDirectory of BUILD_DIRECTORIES) {
+    const directory = join(projectDirectory, buildDirectory);
+    const filePaths = (await readdir(directory, { recursive: true }))
+      .filter((filePath) => /\.([cm]?js|html|json|rsc|body)$/.test(filePath))
+      .map((filePath) => join(directory, filePath));
 
-  await Promise.all(
-    filePaths.map(async (filePath) => {
-      const content = await readFile(filePath, 'utf8');
+    await Promise.all(
+      filePaths.map(async (filePath) => {
+        const content = await readFile(filePath, 'utf8').catch(() => '');
 
-      if (!content.includes(CLIENT_ID_PLACEHOLDER)) return;
+        if (!content.includes(CLIENT_ID_PLACEHOLDER)) return;
 
-      await writeFile(
-        filePath,
-        content.replaceAll(CLIENT_ID_PLACEHOLDER, clientId)
-      );
-    })
-  );
+        await writeFile(
+          filePath,
+          content.replaceAll(CLIENT_ID_PLACEHOLDER, clientId)
+        );
+      })
+    );
+  }
 };
 
 /** Whether a server accepts connections on `port`. */
@@ -83,11 +99,22 @@ const stop = (exitCode: number): never => {
   process.exit(exitCode);
 };
 
-/** Starts a binary of the project. The container stops with either of them. */
-const start = (binary: string, commandArguments: string[]): void => {
-  const childProcess = spawn(join(binaryDirectory, binary), commandArguments, {
+/** Starts a command of the project. The container stops with either of them. */
+const start = (
+  [command, ...commandArguments]: string[],
+  environment: Record<string, string> = {}
+): void => {
+  if (!command) throw new Error('No command to start');
+
+  const binaryDirectory = join(projectDirectory, 'node_modules/.bin');
+  const childProcess = spawn(command, commandArguments, {
     cwd: projectDirectory,
     stdio: 'inherit',
+    env: {
+      ...process.env,
+      PATH: `${binaryDirectory}${delimiter}${process.env.PATH ?? ''}`,
+      ...environment,
+    },
   });
 
   childProcess.once('exit', (exitCode) => stop(exitCode ?? 1));
@@ -102,6 +129,10 @@ process.once('SIGTERM', () => stop(0));
 process.once('SIGINT', () => stop(0));
 
 await writeClientId();
-start('vite', ['preview', '--port', String(APPLICATION_PORT), '--strictPort']);
+start(APPLICATION_COMMAND, {
+  PORT: String(APPLICATION_PORT),
+  // Where the app server reads the live content of the pages it renders
+  INTLAYER_LIVE_SYNC_URL: `http://127.0.0.1:${PUBLIC_PORT}`,
+});
 await waitUntilListening(APPLICATION_PORT);
-start('intlayer', ['live', `${PUBLIC_PORT}:${APPLICATION_PORT}`]);
+start(['intlayer', 'live', `${PUBLIC_PORT}:${APPLICATION_PORT}`]);

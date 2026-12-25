@@ -1,17 +1,12 @@
 import { isEnabled as isAnalyticsEnabled } from '@intlayer/analytics/isEnabled';
-import {
-  type FC,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { type FC, useEffect, useRef, useState } from 'react';
 import { useIntlayer, useLocale } from 'react-intlayer';
 import { useTracker } from 'react-intlayer/analytics';
 import { useDate } from 'react-intlayer/format';
 import { CodeBlock } from '../../components/ui/CodeBlock';
 import { Notice } from '../../components/ui/Notice';
 import { Panel } from '../../components/ui/Panel';
+import { useBrowserValue } from '../../components/ui/useBrowserValue';
 
 type VisitEvent = {
   id: number;
@@ -53,19 +48,6 @@ const useVisitEvents = () => {
   return { events, addEvent };
 };
 
-const subscribeToNothing = () => () => undefined;
-
-/**
- * Whether analytics records this visit. It never does in the pre-rendered HTML,
- * so the first client render says the same before showing the real value.
- */
-const useIsAnalyticsEnabled = (): boolean =>
-  useSyncExternalStore(
-    subscribeToNothing,
-    () => isAnalyticsEnabled,
-    () => false
-  );
-
 /** Session id of the analytics client, loaded with the client chunk. */
 const useAnalyticsSessionId = () => {
   const [sessionId, setSessionId] = useState<string>();
@@ -88,7 +70,8 @@ export const AnalyticsDemo: FC = () => {
   const formatDate = useDate();
   const { events, addEvent } = useVisitEvents();
   const sessionId = useAnalyticsSessionId();
-  const isRecording = useIsAnalyticsEnabled();
+  // Analytics never records in the pre-rendered HTML: hydration shows the same
+  const isRecording = useBrowserValue(() => isAnalyticsEnabled, false);
 
   const goalLabels = {
     signup: content.goals.signup,
