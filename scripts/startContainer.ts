@@ -1,9 +1,8 @@
 /**
- * Entry point of `Dockerfile.vercel`.
+ * Entry point of `Dockerfile`.
  *
- * The app starts before `intlayer live`: Vercel holds the first request until
- * port 80 listens, so a visitor waking the container up waits for the page
- * instead of getting the 503 of a proxy whose app is not ready.
+ * The app starts before `intlayer live`: the public port opens once the app
+ * is ready, so no visitor gets the 503 of a proxy whose app is still starting.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
@@ -26,7 +25,7 @@ const STARTUP_TIMEOUT_MS = 30_000;
 const BUILD_DIRECTORIES = ['dist'];
 
 /**
- * Value of INTLAYER_CLIENT_ID during the image build (`Dockerfile.vercel`). As
+ * Value of INTLAYER_CLIENT_ID during the image build (`Dockerfile`). As
  * long as a real id: file sizes computed by the build stay right.
  */
 const CLIENT_ID_PLACEHOLDER = '__INTLAYER_CLIENT_ID_32_CHARS___';
@@ -34,8 +33,8 @@ const CLIENT_ID_PLACEHOLDER = '__INTLAYER_CLIENT_ID_32_CHARS___';
 const projectDirectory = join(import.meta.dirname, '..');
 
 /**
- * Vercel gives its environment variables to the running container, not to the
- * image build: writes the public access key id in the build. The secret never
+ * The access key is given to the running container, not to the image build:
+ * writes the public access key id in the build. The secret never
  * goes there.
  */
 const writeClientId = async (): Promise<void> => {
