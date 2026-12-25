@@ -49,22 +49,29 @@ const writeClientId = async (): Promise<void> => {
 
   for (const buildDirectory of BUILD_DIRECTORIES) {
     const directory = join(projectDirectory, buildDirectory);
-    const filePaths = (await readdir(directory, { recursive: true }))
-      .filter((filePath) => /\.([cm]?js|html|json|rsc|body)$/.test(filePath))
-      .map((filePath) => join(directory, filePath));
+    const entries = await readdir(directory, {
+      recursive: true,
+      withFileTypes: true,
+    });
 
-    await Promise.all(
-      filePaths.map(async (filePath) => {
-        const content = await readFile(filePath, 'utf8').catch(() => '');
+    // One file at a time: a build has more files than a process may open
+    for (const entry of entries) {
+      if (
+        !entry.isFile() ||
+        !/\.([cm]?js|html|json|rsc|body)$/.test(entry.name)
+      )
+        continue;
 
-        if (!content.includes(CLIENT_ID_PLACEHOLDER)) return;
+      const filePath = join(entry.parentPath, entry.name);
+      const content = await readFile(filePath, 'utf8');
 
-        await writeFile(
-          filePath,
-          content.replaceAll(CLIENT_ID_PLACEHOLDER, clientId)
-        );
-      })
-    );
+      if (!content.includes(CLIENT_ID_PLACEHOLDER)) continue;
+
+      await writeFile(
+        filePath,
+        content.replaceAll(CLIENT_ID_PLACEHOLDER, clientId)
+      );
+    }
   }
 };
 
