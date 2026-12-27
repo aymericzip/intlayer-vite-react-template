@@ -1,0 +1,26 @@
+name: Intlayer Test
+# Fail the pull request when required locales are missing translations.
+on:
+  pull_request:
+
+concurrency:
+  group: intlayer-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ⬇️ Checkout repository
+        uses: actions/checkout@v4
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: 📦 Install dependencies
+        run: npm ci
+      - name: ⚙️ Build dictionaries
+        run: npx intlayer build --ci
+      - name: 🧪 Test for missing translations
+        run: npx intlayer test --ci
