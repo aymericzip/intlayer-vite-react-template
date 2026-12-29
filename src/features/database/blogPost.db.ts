@@ -1,31 +1,29 @@
-import { DatabaseError, mutation } from '@intlayer/db';
+import { mutation, query } from '@intlayer/db';
 import { id } from '@intlayer/db/schema';
 import { z } from 'zod';
 
 /**
- * Adds a comment under a post. The backend also checks the reference, but
- * reading the post first returns a clear `RECORD_NOT_FOUND`.
+ * Reads a post by its slug, with its author and tags, in the requested locale.
+ * `slug` is monolingual: the filter ignores the locale. `null` when no post
+ * has this slug.
  *
- * Server only: in a client bundle `mutation()` is a stub raising
- * `SERVER_ONLY`. Call it from an API route, a loader or a server action.
+ * @example
+ * ```ts
+ * const post = await blogPost.getPostBySlug({ slug: 'hello-intlayer-database' }, { locale: 'fr' });
+ * ```
  */
-export const addComment = mutation({
-  validation: {
-    postId: id('blogPost'),
-    authorName: z.string().min(1).max(80),
-    body: z.string().min(1).max(2000),
-  },
-  handler: async ({ db }, { postId, authorName, body }) => {
-    const post = await db.blogPost.get(postId, { select: ['slug'] });
+export const getPostBySlug = query({
+  key: 'blogPost',
+  validation: { slug: z.string().regex(/^[a-z0-9-]+$/) },
+  handler: async ({ db, locale }, { slug }) => {
+    const { items } = await db.blogPost.list({
+      where: { slug },
+      locale: locale ?? 'en',
+      limit: 1,
+      include: { author: { select: ['name'] }, tags: true },
+    });
 
-    if (!post) {
-      throw new DatabaseError('RECORD_NOT_FOUND', {
-        table: 'blogPost',
-        id: postId,
-      });
-    }
-
-    return db.comment.insert({ postId, authorName, body });
+    return items[0] ?? null;
   },
 });
 
@@ -35,6 +33,7 @@ export const addComment = mutation({
  * one locale, the title is translated into the others by Auto-fill.
  */
 export const startTitleTest = mutation({
+  key: 'blogPost',
   validation: {
     postId: id('blogPost'),
     shortTitle: z.string().min(1).max(120),
@@ -54,6 +53,7 @@ export const startTitleTest = mutation({
  * the variant is deleted.
  */
 export const endTitleTest = mutation({
+  key: 'blogPost',
   validation: {
     postId: id('blogPost'),
     winner: z.enum(['default', 'short_title']),
